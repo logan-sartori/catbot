@@ -1,4 +1,4 @@
-#!/usr/bin/python3.10
+#!/usr/bin/python3.12
 from abc import ABC, abstractmethod
 from typing import List, Dict
 import time
