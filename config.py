@@ -37,11 +37,11 @@ class ConfigLoader:
                 twilio_config = DiscordConfig.from_dict(data['discord'])
                 return users, twilio_config
         except FileNotFoundError:
-            print(f"[catbot] Config file not found: {config_path}")
+            print(f"[catbot] config file not found: {config_path}")
             return [], None
         except json.JSONDecodeError:
-            print(f"[catbot] Invalid JSON in config file: {config_path}")
+            print(f"[catbot] invalid JSON in config file: {config_path}")
             return [], None
         except KeyError as e:
-            print(f"[catbot] Missing required field in config: {e}")
+            print(f"[catbot] missing required field in config: {e}")
             return [], None
