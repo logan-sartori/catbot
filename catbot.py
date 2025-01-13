@@ -24,6 +24,13 @@ def main():
     system.add_monitor(cat_monitor)
 
     # Start monitoring
+    print(r"""
+              __  __          __
+  _________ _/ /_/ /_  ____  / /_     /\_/\
+ / ___/ __ `/ __/ __ \/ __ \/ __/   =( o.o )=
+/ /__/ /_/ / /_/ /_/ / /_/ / /_        >^< 
+\___/\__,_/\__/_.___/\____/\__/   v0.1 
+""")
     system.run()
 
 if __name__ == "__main__":

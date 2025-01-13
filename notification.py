@@ -48,9 +48,9 @@ class NotificationService:
                 self.discord_config.webhook_url,
                 json=payload
             )
-            response.raise_for_status()
 
             if response.status_code == 429:  # Rate limit hit
+                print("[catbot] throttled sending notification, trying again...")
                 retry_after = response.json().get('retry_after', 5)
                 time.sleep(retry_after)
                 # Retry the request
@@ -59,6 +59,10 @@ class NotificationService:
                     json=payload
                 )
                 response.raise_for_status()
+                print("[catbot] retry successful")
+
+            response.raise_for_status()
+            print("[catbot] sent new kitty alert")
 
         except requests.exceptions.RequestException as e:
-            print(f"[catbot] Failed to send Discord message: {e}")
+            print(f"[catbot] failed to send discord message: {e}")
