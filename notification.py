@@ -6,19 +6,11 @@ from config import DiscordConfig, User
 
 import time
 import requests
-import json
 
 class NotificationService:
     def __init__(self, users: List[User], discord_config: DiscordConfig):
         self.users = users
         self.discord_config = discord_config
-
-    # def reload_config(self, config_path: str):
-    #     """Reload configuration from file"""
-    #     users, discord_config = ConfigLoader.load_config(config_path)
-    #     if users and discord_config:
-    #         self.users = users
-    #         self.discord_config = discord_config
 
     def send_notification(self, message: str, image_url: str):
         """Send notifications to Discord"""
@@ -28,7 +20,6 @@ class NotificationService:
         self._send_discord_message(full_message, image_url)
 
     def _send_discord_message(self, message: str, image_url: str):
-        # print(f"[catbot] {message}")
         """Send message using Discord webhook"""
         try:
             payload = {
@@ -58,11 +49,11 @@ class NotificationService:
                     self.discord_config.webhook_url,
                     json=payload
                 )
+
                 response.raise_for_status()
                 print("[catbot] retry successful")
 
             response.raise_for_status()
-            print("[catbot] sent new kitty alert")
 
         except requests.exceptions.RequestException as e:
             print(f"[catbot] failed to send discord message: {e}")

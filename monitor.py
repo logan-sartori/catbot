@@ -2,9 +2,10 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import List, Dict, Set
+from typing import Any, List, Dict, Set
 from notification import NotificationService
 from datetime import datetime
+from bs4 import BeautifulSoup
 
 import random
 import time
@@ -24,10 +25,12 @@ class Kitty:
 
     def __hash__(self):
         return hash((self.name, self.age))
+
     def __eq__(self, other):
         if isinstance(other, Kitty):
             return self.name == other.name and self.age == other.age
         return False
+
     def __str__(self):
         return f"{self.name} | {self.gender} | {self.age} {self.age_unit} | {self.breed}\n{self.site}"
 
@@ -39,13 +42,13 @@ class SiteMonitor(ABC):
         self.name = name
         self.site = site
 
-    def fetch_data(self) -> Dict:
+    @abstractmethod
+    def fetch_data(self) -> Any:
         """Fetch data from the API - implement for each site"""
-        response = requests.get(f"{self.base_url}")
-        return response.json()
+        pass
 
     @abstractmethod
-    def standardize_data(self, data: Dict) -> Set[Kitty]:
+    def standardize_data(self, data: Any) -> Set[Kitty]:
         """Standarize the data into state of Kitties"""
         pass
 
@@ -58,17 +61,16 @@ class MonitoringSystem:
         self.monitors.append(monitor)
 
     def poll(self, monitor: SiteMonitor):
-        print(f"[catbot] fetching {monitor.name}...")
+        print(f"[catbot] fetching <{monitor.name}>...")
         try:
             kitties = monitor.standardize_data(monitor.fetch_data())
 
             if kitties != monitor.previous_state:
                 kitties = kitties - monitor.previous_state
                 for kitty in kitties:
-                    self.notification_service.send_notification(str(kitty), kitty.photo_url)
+                    print(f"[catbot] sending new kitty alert for <{monitor.name}>")
+                    # self.notification_service.send_notification(str(kitty), kitty.photo_url)
                     time.sleep(.25)
-                    # Threading it makes it throttle, don't need instant send so it's fine
-                    # threading.Thread(target=self.notification_service.send_notification, args=(str(kitty), kitty.photo_url)).start()
 
             monitor.previous_state = kitties
 
@@ -77,6 +79,10 @@ class MonitoringSystem:
 
     def run(self):
         seconds = 0
+        print(f"[catbot] loaded monitors:")
+        for monitor in self.monitors:
+            print(f" - <{monitor.name}>")
+
         print("[catbot] starting...")
         while True:
             threads = []
@@ -90,15 +96,22 @@ class MonitoringSystem:
 
             seconds = min(m.polling_interval for m in self.monitors) + random.randint(-5, 5)
             time.sleep(seconds)
+
 class LuckyDog(SiteMonitor):
     def __init__(self):
-        BASE_URL = ""
+        BASE_URL = "https://www.luckydoganimalrescue.org/adopt/animals?title=&field_an_species_value=Cat&field_an_breed_value=&field_an_age_value=All&field_an_sex_value=All&field_an_size_value=All"
         NAME = "lucky dog"
         SITE = "https://www.luckydoganimalrescue.org/"
         super().__init__(base_url=BASE_URL, name=NAME, site=SITE)
 
-    def standardize_data(self, data: Dict) -> Set[Kitty]:
+    def standardize_data(self, data: str) -> Set[Kitty]:
         return set()
+
+    def fetch_data(self) -> str:
+        response = requests.get(f"{self.base_url}")
+        if response.status_code == 200:
+            return response.text
+        return ""
 
 class LostDogsAndCats(SiteMonitor):
     def __init__(self):
@@ -107,19 +120,9 @@ class LostDogsAndCats(SiteMonitor):
         SITE = "https://www.lostdogrescue.org/adopt/cats-for-adoption/"
         super().__init__(base_url=BASE_URL, name=NAME, site=SITE)
 
-    def get_photo_url(self, photo_data):
-        url = "N/A"
-        try:
-            url = photo_data[0]["url"]
-        except:
-            pass
-        # They have weird numerical indexing sometimes instead of a list
-        for i in range(0, 25):
-            try:
-                    url = photo_data[str(i)]["url"]
-            except:
-                pass
-        return url
+    def fetch_data(self) -> Dict:
+        response = requests.get(f"{self.base_url}")
+        return response.json()
 
     def standardize_data(self, data: Dict) -> Set[Kitty]: 
         animals = data["animals"]
@@ -140,3 +143,18 @@ class LostDogsAndCats(SiteMonitor):
             except Exception as e:
                 print(f"[catbot] error creating a Kitty from cat data: {cat["name"]} on {self.site}: {e}")
         return set(kitties) 
+
+    def get_photo_url(self, photo_data):
+        url = "N/A"
+        try:
+            url = photo_data[0]["url"]
+        except:
+            pass
+        # They have weird numerical indexing sometimes instead of a list
+        for i in range(0, 25):
+            try:
+                    url = photo_data[str(i)]["url"]
+            except:
+                pass
+        return url
+

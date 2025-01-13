@@ -3,7 +3,7 @@
 from config import ConfigLoader
 from notification import NotificationService
 
-from monitor import LostDogsAndCats, MonitoringSystem
+from monitor import LostDogsAndCats, LuckyDog, MonitoringSystem
 
 
 def main():
@@ -20,8 +20,8 @@ def main():
     system = MonitoringSystem(notification_service)
 
     # Add monitors
-    cat_monitor = LostDogsAndCats()
-    system.add_monitor(cat_monitor)
+    system.add_monitor(LostDogsAndCats())
+    system.add_monitor(LuckyDog())
 
     # Start monitoring
     print(r"""
