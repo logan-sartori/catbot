@@ -1,18 +1,16 @@
-#!/usr/bin/python3.12
-
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, List, Dict, Set
 from notification import NotificationService
 from datetime import datetime
 from bs4 import BeautifulSoup
-import cloudscraper
-# import redis
 
 import random
 import time
 import requests
-import threading
+# import threading
+import cloudscraper
+# import redis
 
 @dataclass()
 class Kitty:
@@ -37,7 +35,10 @@ class Kitty:
         return f"{self.name} | {self.gender} | {self.age} {self.age_unit} | {self.breed}\n{self.site}"
 
 class SiteMonitor(ABC):
-    def __init__(self, base_url: str, site: str, name: str = "none", polling_interval: int = 30):
+
+    DEFAULT_INTERVAL = 30
+
+    def __init__(self, base_url: str, site: str, name: str = "none", polling_interval: int = DEFAULT_INTERVAL):
         self.base_url = base_url
         self.polling_interval = polling_interval
         self.previous_state: Set[Kitty] = set()
@@ -164,11 +165,12 @@ class LostDogsAndCats(SiteMonitor):
     NAME = "lost dogs and cats"
     SITE = "https://www.lostdogrescue.org/adopt/cats-for-adoption/"
 
-    def __init__(self, base_url=None, name=None, site=None):
+    def __init__(self, base_url=None, name=None, site=None, polling_interval=None):
         super().__init__(
             base_url=base_url or self.BASE_URL,
             name=name or self.NAME,
-            site=site or self.SITE
+            site=site or self.SITE,
+            polling_interval=polling_interval or self.DEFAULT_INTERVAL
         )
 
     def fetch_data(self) -> Dict:

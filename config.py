@@ -1,6 +1,3 @@
-
-#!/usr/bin/python3.12
-
 from dataclasses import dataclass
 from typing import List, Dict
 

@@ -1,6 +1,3 @@
-
-#!/usr/bin/python3.12
-
 from typing import List
 from config import DiscordConfig, User 
 

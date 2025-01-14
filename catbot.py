@@ -1,5 +1,3 @@
-#!/usr/bin/python3.12
-
 from config import ConfigLoader
 from notification import NotificationService
 
@@ -20,7 +18,7 @@ def main():
     system = MonitoringSystem(notification_service)
 
     # Add monitors
-    system.add_monitor(LostDogsAndCats())
+    system.add_monitor(LostDogsAndCats(polling_interval=180))
     system.add_monitor(LuckyDog())
 
     # Start monitoring
