@@ -5,8 +5,9 @@ from dataclasses import dataclass
 from typing import Any, List, Dict, Set
 from notification import NotificationService
 from datetime import datetime
-from bs4 import BeautifulSoup
-import redis
+from bs4 import BeautifulSoup, Tag
+import cloudscraper
+# import redis
 
 import random
 import time
@@ -43,12 +44,12 @@ class SiteMonitor(ABC):
         self.name = name
         self.site = site
 
-        self.redis_client = redis.Redis(
-            host='localhost',
-            port=6379,
-            db=0,
-            decode_responses=True
-        )
+        # self.redis_client = redis.Redis(
+        #     host='localhost',
+        #     port=6379,
+        #     db=0,
+        #     decode_responses=True
+        # )
 
         self.data_key = f"cats:{self.name}"
 
@@ -79,7 +80,8 @@ class MonitoringSystem:
                 kitties = kitties - monitor.previous_state
                 for kitty in kitties:
                     print(f"[catbot] sending new kitty alert for <{monitor.name}>")
-                    # self.notification_service.send_notification(str(kitty), kitty.photo_url)
+                    # print(kitty, end="\n\n")
+                    self.notification_service.send_notification(str(kitty), kitty.photo_url)
                     time.sleep(.25)
 
             monitor.previous_state = kitties
@@ -120,10 +122,40 @@ class LuckyDog(SiteMonitor):
         )
 
     def standardize_data(self, data: str) -> Set[Kitty]:
-        return set()
+       # print(data)
+        soup = BeautifulSoup(data, 'html.parser')
+        kitties = set()
+        # Find all relevant sections (assuming there's one per cat)
+        cat_sections = soup.find_all('div', class_='content-item')
+
+        for cat_section in cat_sections:
+            # Extract name, gender, breed, etc.
+            name = cat_section.find('span', class_='field-content').get_text(strip=True)
+            gender = cat_section.find('div', class_='views-field-field-an-sex').get_text(strip=True)  # for gender
+            breed = cat_section.find('div', class_='views-field-field-an-breed').get_text(strip=True)  # for breed
+            age= cat_section.find('div', class_='views-field-field-an-age').get_text(strip=True)  # for age
+            photo_url = cat_section.find('img')['src']
+
+            # Create Kitty object
+            kitty = Kitty(
+                name=name,
+                gender=gender,
+                age=age,
+                age_unit="",
+                breed=breed,
+                photo_url=photo_url,
+                intake="",  # you'll need to extract this if available
+                site=self.site
+            )
+
+            kitties.add(kitty)
+        return kitties
 
     def fetch_data(self) -> str:
-        response = requests.get(f"{self.base_url}")
+        scraper = cloudscraper.create_scraper()
+        response = scraper.get(f"{self.base_url}")
+        response.raise_for_status()
+
         if response.status_code == 200:
             return response.text
         return ""
