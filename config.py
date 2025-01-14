@@ -3,6 +3,8 @@ from typing import List, Dict
 
 import json
 
+from util import cat_log
+
 @dataclass
 class DiscordConfig:
     webhook_url: str
@@ -34,11 +36,11 @@ class ConfigLoader:
                 twilio_config = DiscordConfig.from_dict(data['discord'])
                 return users, twilio_config
         except FileNotFoundError:
-            print(f"[catbot] config file not found: {config_path}")
+            cat_log(f"config file not found: {config_path}")
             return [], None
         except json.JSONDecodeError:
-            print(f"[catbot] invalid JSON in config file: {config_path}")
+            cat_log(f"invalid JSON in config file: {config_path}")
             return [], None
         except KeyError as e:
-            print(f"[catbot] missing required field in config: {e}")
+            cat_log(f"missing required field in config: {e}")
             return [], None

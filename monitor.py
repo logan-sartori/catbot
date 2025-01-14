@@ -13,6 +13,8 @@ import cloudscraper
 import json
 import redis
 
+from util import cat_log
+
 @dataclass()
 class Kitty:
     name: str
@@ -71,7 +73,7 @@ class SiteMonitor(ABC):
                 kitty = Kitty.from_json(kitty_json)
                 kitties.add(kitty)
             except Exception as e:
-                print(f"[catbot] error deserializing kitty from redis: {e}")
+                cat_log(f"error deserializing kitty from redis: {e}")
 
         return kitties
 
@@ -106,31 +108,31 @@ class MonitoringSystem:
     def poll(self, monitor: SiteMonitor):
         while(True):
             try:
-                print(f"[catbot] fetching <{monitor.name}>...")
+                cat_log(f"fetching <{monitor.name}>...")
                 current_kitties = monitor.standardize_data(monitor.fetch_data())
                 previous_kitties = monitor.get_previous_state()
 
                 if len(previous_kitties) != 0 and current_kitties != previous_kitties:
                     new_kitties = current_kitties - previous_kitties 
                     for kitty in new_kitties:
-                        print(f"[catbot] sending new kitty alert for <{monitor.name}>")
+                        cat_log(f"sending new kitty alert for <{monitor.name}>")
                         self.notification_service.send_notification(str(kitty), kitty.photo_url)
                         time.sleep(.25)
 
                 monitor.update_previous_state(current_kitties)
 
             except Exception as e:
-                print(f"[catbot] error monitoring <{monitor.name}>: {e}")
+                cat_log(f"error monitoring <{monitor.name}>: {e}")
 
             seconds = monitor.polling_interval + random.randint(-5, 5)
             time.sleep(seconds)
 
     def run(self):
-        print(f"[catbot] loaded monitors:")
+        cat_log(f"loaded monitors:")
         for monitor in self.monitors:
             print(f" - <{monitor.name}> interval: {monitor.polling_interval} seconds")
 
-        print("[catbot] starting...")
+        cat_log("starting...")
 
         threads = []
         for monitor in self.monitors:
@@ -292,7 +294,7 @@ class LostDogsAndCats(SiteMonitor):
                 )
                 kitties.append(kitty)
             except Exception as e:
-                print(f"[catbot] error creating a Kitty from cat data: {cat["name"]} on {self.site}: {e}")
+                cat_log(f"error creating a Kitty from cat data: {cat['name']} on {self.site}: {e}")
         return set(kitties) 
 
     def get_photo_url(self, photo_data):

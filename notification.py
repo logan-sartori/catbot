@@ -3,6 +3,7 @@ from config import DiscordConfig, User
 
 import time
 import requests
+from util import cat_log
 
 class NotificationService:
     def __init__(self, users: List[User], discord_config: DiscordConfig):
@@ -38,7 +39,7 @@ class NotificationService:
             )
 
             if response.status_code == 429:  # Rate limit hit
-                print("[catbot] throttled sending notification, trying again...")
+                cat_log("throttled sending notification, trying again...")
                 retry_after = response.json().get('retry_after', 5)
                 time.sleep(retry_after)
                 # Retry the request
@@ -48,9 +49,10 @@ class NotificationService:
                 )
 
                 response.raise_for_status()
-                print("[catbot] retry successful")
+                cat_log("retry successful")
 
             response.raise_for_status()
 
         except requests.exceptions.RequestException as e:
-            print(f"[catbot] failed to send discord message: {e}")
+            cat_log(f"failed to send discord message: {e}")
+

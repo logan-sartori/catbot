@@ -1,5 +1,6 @@
 from config import ConfigLoader
 from notification import NotificationService
+from util import cat_log
 
 from monitor import AnimalWelfareLeague, LostDogsAndCats, LuckyDog, MonitoringSystem
 
@@ -10,7 +11,7 @@ def main():
     users, discord_config = ConfigLoader.load_config(config_path)
 
     if not users or not discord_config:
-        print("[catbot] Failed to load configuration")
+        cat_log("failed to load configuration")
         return
 
     # Initialize services
