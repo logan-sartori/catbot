@@ -16,7 +16,7 @@ class NotificationService:
         """Send notifications to Discord"""
         # Create mentions string for all users
         mentions = " ".join(f"<@{user.discord_id}>" for user in self.users)
-        full_message = f"{mentions}\n{message}"
+        full_message = f"\n{mentions}\n{message}"
         self._send_discord_message(full_message, image_url)
 
     def _send_discord_message(self, message: str, image_url: str):

@@ -20,7 +20,7 @@ def main():
     system = MonitoringSystem(notification_service)
 
     # Add monitors
-    # system.add_monitor(LostDogsAndCats())
+    system.add_monitor(LostDogsAndCats())
     system.add_monitor(LuckyDog())
 
     # Start monitoring

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any, List, Dict, Set
 from notification import NotificationService
 from datetime import datetime
-from bs4 import BeautifulSoup, Tag
+from bs4 import BeautifulSoup
 import cloudscraper
 # import redis
 
@@ -80,7 +80,6 @@ class MonitoringSystem:
                 kitties = kitties - monitor.previous_state
                 for kitty in kitties:
                     print(f"[catbot] sending new kitty alert for <{monitor.name}>")
-                    # print(kitty, end="\n\n")
                     self.notification_service.send_notification(str(kitty), kitty.photo_url)
                     time.sleep(.25)
 
@@ -97,14 +96,15 @@ class MonitoringSystem:
 
         print("[catbot] starting...")
         while True:
-            threads = []
+            # threads = []
             for monitor in self.monitors:
-                thread = threading.Thread(target=self.poll, args=(monitor,))
-                thread.start()
-                threads.append(thread)
+                self.poll(monitor)
+                # thread = threading.Thread(target=self.poll, args=(monitor,))
+                # thread.start()
+                # threads.append(thread)
 
-            for thread in threads:
-                thread.join()
+            # for thread in threads:
+            #     thread.join()
 
             seconds = min(m.polling_interval for m in self.monitors) + random.randint(-5, 5)
             time.sleep(seconds)
@@ -122,7 +122,6 @@ class LuckyDog(SiteMonitor):
         )
 
     def standardize_data(self, data: str) -> Set[Kitty]:
-       # print(data)
         soup = BeautifulSoup(data, 'html.parser')
         kitties = set()
         # Find all relevant sections (assuming there's one per cat)
