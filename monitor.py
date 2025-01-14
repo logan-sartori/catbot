@@ -8,7 +8,7 @@ from bs4 import BeautifulSoup
 import random
 import time
 import requests
-# import threading
+import threading
 import cloudscraper
 # import redis
 
@@ -36,7 +36,7 @@ class Kitty:
 
 class SiteMonitor(ABC):
 
-    DEFAULT_INTERVAL = 30
+    DEFAULT_INTERVAL = 60
 
     def __init__(self, base_url: str, site: str, name: str = "none", polling_interval: int = DEFAULT_INTERVAL):
         self.base_url = base_url
@@ -73,42 +73,43 @@ class MonitoringSystem:
         self.monitors.append(monitor)
 
     def poll(self, monitor: SiteMonitor):
-        try:
-            print(f"[catbot] fetching <{monitor.name}>...")
-            kitties = monitor.standardize_data(monitor.fetch_data())
+        while(True):
+            try:
+                print(f"[catbot] fetching <{monitor.name}>...")
+                kitties = monitor.standardize_data(monitor.fetch_data())
 
-            if kitties != monitor.previous_state:
-                kitties = kitties - monitor.previous_state
-                for kitty in kitties:
-                    print(f"[catbot] sending new kitty alert for <{monitor.name}>")
-                    self.notification_service.send_notification(str(kitty), kitty.photo_url)
-                    time.sleep(.25)
 
-            monitor.previous_state = kitties
+                if len(monitor.previous_state) != 0 and kitties != monitor.previous_state:
+                    kitties = kitties - monitor.previous_state
+                    for kitty in kitties:
+                        print(f"[catbot] sending new kitty alert for <{monitor.name}>")
+                        self.notification_service.send_notification(str(kitty), kitty.photo_url)
+                        time.sleep(.25)
 
-        except Exception as e:
-            print(f"[catbot] error monitoring <{monitor.name}>: {e}")
+                monitor.previous_state = kitties
+
+            except Exception as e:
+                print(f"[catbot] error monitoring <{monitor.name}>: {e}")
+
+            seconds = monitor.polling_interval + random.randint(-5, 5)
+            time.sleep(seconds)
 
     def run(self):
-        seconds = 0
         print(f"[catbot] loaded monitors:")
         for monitor in self.monitors:
-            print(f" - <{monitor.name}>")
+            print(f" - <{monitor.name}> interval: {monitor.polling_interval} seconds")
 
         print("[catbot] starting...")
-        while True:
-            # threads = []
-            for monitor in self.monitors:
-                self.poll(monitor)
-                # thread = threading.Thread(target=self.poll, args=(monitor,))
-                # thread.start()
-                # threads.append(thread)
 
-            # for thread in threads:
-            #     thread.join()
+        threads = []
+        for monitor in self.monitors:
+            thread = threading.Thread(target=self.poll, args=(monitor,))
+            thread.start()
+            threads.append(thread)
 
-            seconds = min(m.polling_interval for m in self.monitors) + random.randint(-5, 5)
-            time.sleep(seconds)
+        for thread in threads:
+            thread.join()
+
 
 class LuckyDog(SiteMonitor):
     BASE_URL = "https://www.luckydoganimalrescue.org/adopt/animals?title=&field_an_species_value=Cat&field_an_breed_value=&field_an_age_value=All&field_an_sex_value=All&field_an_size_value=All"
