@@ -6,6 +6,7 @@ from typing import Any, List, Dict, Set
 from notification import NotificationService
 from datetime import datetime
 from bs4 import BeautifulSoup
+import redis
 
 import random
 import time
@@ -42,6 +43,15 @@ class SiteMonitor(ABC):
         self.name = name
         self.site = site
 
+        self.redis_client = redis.Redis(
+            host='localhost',
+            port=6379,
+            db=0,
+            decode_responses=True
+        )
+
+        self.data_key = f"cats:{self.name}"
+
     @abstractmethod
     def fetch_data(self) -> Any:
         """Fetch data from the API - implement for each site"""
@@ -61,8 +71,8 @@ class MonitoringSystem:
         self.monitors.append(monitor)
 
     def poll(self, monitor: SiteMonitor):
-        print(f"[catbot] fetching <{monitor.name}>...")
         try:
+            print(f"[catbot] fetching <{monitor.name}>...")
             kitties = monitor.standardize_data(monitor.fetch_data())
 
             if kitties != monitor.previous_state:
@@ -98,11 +108,16 @@ class MonitoringSystem:
             time.sleep(seconds)
 
 class LuckyDog(SiteMonitor):
-    def __init__(self):
-        BASE_URL = "https://www.luckydoganimalrescue.org/adopt/animals?title=&field_an_species_value=Cat&field_an_breed_value=&field_an_age_value=All&field_an_sex_value=All&field_an_size_value=All"
-        NAME = "lucky dog"
-        SITE = "https://www.luckydoganimalrescue.org/"
-        super().__init__(base_url=BASE_URL, name=NAME, site=SITE)
+    BASE_URL = "https://www.luckydoganimalrescue.org/adopt/animals?title=&field_an_species_value=Cat&field_an_breed_value=&field_an_age_value=All&field_an_sex_value=All&field_an_size_value=All"
+    NAME = "lucky dog"
+    SITE = "https://www.luckydoganimalrescue.org/"
+
+    def __init__(self, base_url=None, name=None, site=None):
+        super().__init__(
+            base_url=base_url or self.BASE_URL,
+            name=name or self.NAME,
+            site=site or self.SITE
+        )
 
     def standardize_data(self, data: str) -> Set[Kitty]:
         return set()
@@ -114,11 +129,16 @@ class LuckyDog(SiteMonitor):
         return ""
 
 class LostDogsAndCats(SiteMonitor):
-    def __init__(self):
-        BASE_URL = "https://new.shelterluv.com/api/v3/available-animals/6954?animalType=Cat"
-        NAME = "lost dogs and cats"
-        SITE = "https://www.lostdogrescue.org/adopt/cats-for-adoption/"
-        super().__init__(base_url=BASE_URL, name=NAME, site=SITE)
+    BASE_URL = "https://new.shelterluv.com/api/v3/available-animals/6954?animalType=Cat"
+    NAME = "lost dogs and cats"
+    SITE = "https://www.lostdogrescue.org/adopt/cats-for-adoption/"
+
+    def __init__(self, base_url=None, name=None, site=None):
+        super().__init__(
+            base_url=base_url or self.BASE_URL,
+            name=name or self.NAME,
+            site=site or self.SITE
+        )
 
     def fetch_data(self) -> Dict:
         response = requests.get(f"{self.base_url}")
