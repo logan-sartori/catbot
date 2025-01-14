@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any, List, Dict, Set
 from notification import NotificationService
 from datetime import datetime
@@ -10,7 +10,8 @@ import time
 import requests
 import threading
 import cloudscraper
-# import redis
+import json
+import redis
 
 @dataclass()
 class Kitty:
@@ -34,6 +35,13 @@ class Kitty:
     def __str__(self):
         return f"{self.name} | {self.gender} | {self.age} {self.age_unit} | {self.breed}\n{self.site}"
 
+    def to_json(self):
+        return json.dumps(asdict(self))
+    
+    @classmethod
+    def from_json(cls, json_str):
+        return cls(**json.loads(json_str))
+
 class SiteMonitor(ABC):
 
     DEFAULT_INTERVAL = 60
@@ -41,18 +49,41 @@ class SiteMonitor(ABC):
     def __init__(self, base_url: str, site: str, name: str = "none", polling_interval: int = DEFAULT_INTERVAL):
         self.base_url = base_url
         self.polling_interval = polling_interval
-        self.previous_state: Set[Kitty] = set()
+        # self.previous_state: Set[Kitty] = set()
         self.name = name
         self.site = site
 
-        # self.redis_client = redis.Redis(
-        #     host='localhost',
-        #     port=6379,
-        #     db=0,
-        #     decode_responses=True
-        # )
+        self.redis_client = redis.Redis(
+            host='localhost',
+            port=6379,
+            db=0,
+            decode_responses=True
+        )
 
         self.data_key = f"cats:{self.name}"
+
+    def get_previous_state(self) -> Set[Kitty]:
+        kitties = set()
+        stored_kitties = self.redis_client.smembers(self.data_key)
+    
+        for kitty_json in stored_kitties:
+            try:
+                kitty = Kitty.from_json(kitty_json)
+                kitties.add(kitty)
+            except Exception as e:
+                print(f"[catbot] error deserializing kitty from redis: {e}")
+
+        return kitties
+
+    def update_previous_state(self, kitties: Set[Kitty]):
+        kitty_jsons = {kitty.to_json() for kitty in kitties}
+
+        pipe = self.redis_client.pipeline()
+        pipe.delete(self.data_key)
+
+        if kitty_jsons:
+            pipe.sadd(self.data_key, *kitty_jsons)
+        pipe.execute()
 
     @abstractmethod
     def fetch_data(self) -> Any:
@@ -76,17 +107,17 @@ class MonitoringSystem:
         while(True):
             try:
                 print(f"[catbot] fetching <{monitor.name}>...")
-                kitties = monitor.standardize_data(monitor.fetch_data())
+                current_kitties = monitor.standardize_data(monitor.fetch_data())
+                previous_kitties = monitor.get_previous_state()
 
-
-                if len(monitor.previous_state) != 0 and kitties != monitor.previous_state:
-                    kitties = kitties - monitor.previous_state
-                    for kitty in kitties:
+                if len(previous_kitties) != 0 and current_kitties != previous_kitties:
+                    new_kitties = current_kitties - previous_kitties 
+                    for kitty in new_kitties:
                         print(f"[catbot] sending new kitty alert for <{monitor.name}>")
                         self.notification_service.send_notification(str(kitty), kitty.photo_url)
                         time.sleep(.25)
 
-                monitor.previous_state = kitties
+                monitor.update_previous_state(current_kitties)
 
             except Exception as e:
                 print(f"[catbot] error monitoring <{monitor.name}>: {e}")
@@ -116,11 +147,12 @@ class LuckyDog(SiteMonitor):
     NAME = "lucky dog"
     SITE = "https://www.luckydoganimalrescue.org/"
 
-    def __init__(self, base_url=None, name=None, site=None):
+    def __init__(self, base_url=None, name=None, site=None, polling_interval=None):
         super().__init__(
             base_url=base_url or self.BASE_URL,
             name=name or self.NAME,
-            site=site or self.SITE
+            site=site or self.SITE,
+            polling_interval=polling_interval or self.DEFAULT_INTERVAL
         )
 
     def standardize_data(self, data: str) -> Set[Kitty]:
@@ -160,6 +192,68 @@ class LuckyDog(SiteMonitor):
         if response.status_code == 200:
             return response.text
         return ""
+
+class AnimalWelfareLeague(SiteMonitor):
+    BASE_URL = "https://www.awla.org/adopt/cats"
+    NAME = "awla"
+    SITE = "https://www.awla.org/adopt/cats"
+
+    def __init__(self, base_url=None, name=None, site=None, polling_interval=None):
+        super().__init__(
+            base_url=base_url or self.BASE_URL,
+            name=name or self.NAME,
+            site=site or self.SITE,
+            polling_interval=polling_interval or self.DEFAULT_INTERVAL
+        )
+
+    def fetch_data(self) -> str:
+        scraper = cloudscraper.create_scraper()
+        response = scraper.get(f"{self.base_url}")
+        response.raise_for_status()
+
+        if response.status_code == 200:
+            return response.text
+        return ""
+
+    def standardize_data(self, data: str) -> Set[Kitty]: 
+        soup = BeautifulSoup(data, 'html.parser')
+        kitties = set()
+        # Find all relevant sections (assuming there's one per cat)
+        cat_sections = soup.find_all('div', class_='pet-grid-overlay')
+
+        for cat_section in cat_sections:
+            # Extract name, gender, breed, etc.
+            name = cat_section.find('h2', class_='fl-post-title').get_text(strip=True)
+            breed = cat_section.find('div', class_='pet-grid-breed').get_text(strip=True)  # for breed
+
+            metadata_elem = cat_section.find('div', class_='pet-grid-meta-group')
+            metadata = metadata_elem.find_all('span')
+
+            age = metadata[0].get_text(strip=True)
+            gender = metadata[1].get_text(strip=True)
+
+            anchor_tags = soup.find_all("a", title=f"{name}")
+
+            photo_url = ""
+
+            if len(anchor_tags) > 0:
+                photo_url = anchor_tags[0].find_all('img')[0].get('src')
+
+            # Create Kitty object
+            kitty = Kitty(
+                name=name,
+                gender=gender,
+                age=age,
+                age_unit="",
+                breed=breed,
+                photo_url=photo_url,
+                intake="",  # you'll need to extract this if available
+                site=self.site
+            )
+
+            kitties.add(kitty)
+        return kitties
+
 
 class LostDogsAndCats(SiteMonitor):
     BASE_URL = "https://new.shelterluv.com/api/v3/available-animals/6954?animalType=Cat"

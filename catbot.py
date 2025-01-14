@@ -1,7 +1,7 @@
 from config import ConfigLoader
 from notification import NotificationService
 
-from monitor import LostDogsAndCats, LuckyDog, MonitoringSystem
+from monitor import AnimalWelfareLeague, LostDogsAndCats, LuckyDog, MonitoringSystem
 
 
 def main():
@@ -18,8 +18,9 @@ def main():
     system = MonitoringSystem(notification_service)
 
     # Add monitors
-    system.add_monitor(LostDogsAndCats(polling_interval=180))
-    system.add_monitor(LuckyDog())
+    system.add_monitor(LostDogsAndCats())
+    system.add_monitor(LuckyDog(polling_interval=180))
+    system.add_monitor(AnimalWelfareLeague())
 
     # Start monitoring
     print(r"""
