@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass
-from typing import Any, List, Dict, Set
+from typing import Any, List, Dict, Set, cast
 from notification import NotificationService
 from datetime import datetime
 from bs4 import BeautifulSoup
@@ -37,7 +37,7 @@ class Kitty:
 
     def to_json(self):
         return json.dumps(asdict(self))
-    
+
     @classmethod
     def from_json(cls, json_str):
         return cls(**json.loads(json_str))
@@ -64,8 +64,8 @@ class SiteMonitor(ABC):
 
     def get_previous_state(self) -> Set[Kitty]:
         kitties = set()
-        stored_kitties = self.redis_client.smembers(self.data_key)
-    
+        stored_kitties = cast(Set[Kitty], self.redis_client.smembers(self.data_key))
+
         for kitty_json in stored_kitties:
             try:
                 kitty = Kitty.from_json(kitty_json)
@@ -185,13 +185,16 @@ class LuckyDog(SiteMonitor):
         return kitties
 
     def fetch_data(self) -> str:
-        scraper = cloudscraper.create_scraper()
-        response = scraper.get(f"{self.base_url}")
-        response.raise_for_status()
+        data = ""
+        for i in range(0, 5):
+            scraper = cloudscraper.create_scraper()
+            url = self.base_url + (f"&page={i}" if i != 0 else "")
+            response = scraper.get(url)
+            response.raise_for_status()
 
-        if response.status_code == 200:
-            return response.text
-        return ""
+            if response.status_code == 200:
+                data = data + response.text
+        return data
 
 class AnimalWelfareLeague(SiteMonitor):
     BASE_URL = "https://www.awla.org/adopt/cats"
