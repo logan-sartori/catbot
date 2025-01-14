@@ -25,11 +25,11 @@ class Kitty:
     site: str
 
     def __hash__(self):
-        return hash((self.name, self.age))
+        return hash((self.name, self.age, self.site))
 
     def __eq__(self, other):
         if isinstance(other, Kitty):
-            return self.name == other.name and self.age == other.age
+            return self.name == other.name and self.age == other.age and self.site == other.site
         return False
 
     def __str__(self):
