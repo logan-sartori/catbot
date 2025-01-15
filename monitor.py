@@ -2,14 +2,14 @@ from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass
 from typing import Any, List, Dict, Set, cast
 from notification import NotificationService
-from datetime import datetime
+from session import SessionManager, make_request
+from datetime import datetime, timedelta
 from bs4 import BeautifulSoup
 
 import random
 import time
 import requests
 import threading
-import cloudscraper
 import json
 import redis
 
@@ -88,7 +88,7 @@ class SiteMonitor(ABC):
         pipe.execute()
 
     @abstractmethod
-    def fetch_data(self) -> Any:
+    def fetch_data(self, session: SessionManager) -> Any:
         """Fetch data from the API - implement for each site"""
         pass
 
@@ -105,11 +105,11 @@ class MonitoringSystem:
     def add_monitor(self, monitor: SiteMonitor):
         self.monitors.append(monitor)
 
-    def poll(self, monitor: SiteMonitor):
+    def monitor_site(self, monitor: SiteMonitor, session: SessionManager):
         while(True):
             try:
                 cat_log(f"fetching <{monitor.name}>...")
-                current_kitties = monitor.standardize_data(monitor.fetch_data())
+                current_kitties = monitor.standardize_data(monitor.fetch_data(session))
                 previous_kitties = monitor.get_previous_state()
 
                 if len(previous_kitties) != 0 and current_kitties != previous_kitties:
@@ -134,9 +134,12 @@ class MonitoringSystem:
 
         cat_log("starting...")
 
+        # Create session manager
+        session_manager = SessionManager(refresh_interval=timedelta(hours=6))
+
         threads = []
         for monitor in self.monitors:
-            thread = threading.Thread(target=self.poll, args=(monitor,))
+            thread = threading.Thread(target=self.monitor_site, args=(monitor,session_manager))
             thread.start()
             threads.append(thread)
 
@@ -186,16 +189,16 @@ class LuckyDog(SiteMonitor):
             kitties.add(kitty)
         return kitties
 
-    def fetch_data(self) -> str:
+    def fetch_data(self, session: SessionManager) -> str:
         data = ""
         for i in range(0, 5):
-            scraper = cloudscraper.create_scraper()
             url = self.base_url + (f"&page={i}" if i != 0 else "")
-            response = scraper.get(url)
-            response.raise_for_status()
+            response = make_request(url, session)
+            if response:
+                response.raise_for_status()
 
-            if response.status_code == 200:
-                data = data + response.text
+                if response.status_code == 200:
+                    data = data + response.text
         return data
 
 class AnimalWelfareLeague(SiteMonitor):
@@ -211,13 +214,13 @@ class AnimalWelfareLeague(SiteMonitor):
             polling_interval=polling_interval or self.DEFAULT_INTERVAL
         )
 
-    def fetch_data(self) -> str:
-        scraper = cloudscraper.create_scraper()
-        response = scraper.get(f"{self.base_url}")
-        response.raise_for_status()
+    def fetch_data(self, session: SessionManager) -> str:
+        response = make_request(f"{self.base_url}", session)
+        if response:
+            response.raise_for_status()
 
-        if response.status_code == 200:
-            return response.text
+            if response.status_code == 200:
+                return response.text
         return ""
 
     def standardize_data(self, data: str) -> Set[Kitty]: 
@@ -273,7 +276,7 @@ class LostDogsAndCats(SiteMonitor):
             polling_interval=polling_interval or self.DEFAULT_INTERVAL
         )
 
-    def fetch_data(self) -> Dict:
+    def fetch_data(self, session: SessionManager) -> Dict:
         response = requests.get(f"{self.base_url}")
         return response.json()
 
