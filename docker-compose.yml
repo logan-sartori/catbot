@@ -1,28 +1,24 @@
-version: "3.9"
+version: '3.8'
 
 services:
-  catbot:
-    build:
+  redis:
+    image: redis:latest
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+
+  service:
+    build: 
       context: .
       dockerfile: Dockerfile
-    container_name: catbot-service
     depends_on:
       - redis
     environment:
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-    networks:
-      - app-network
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
 
-  redis:
-    image: redis:7-alpine
-    container_name: redis-service
-    ports:
-      - "6379:6379" # Map container port 6379 to host
-    networks:
-      - app-network
-
-networks:
-  app-network:
-    driver: bridge
-
+volumes:
+  redis-data:
+    driver: local

@@ -5,6 +5,7 @@ from notification import NotificationService
 from session import SessionManager, make_request
 from datetime import datetime, timedelta
 from bs4 import BeautifulSoup
+from os import environ
 
 import random
 import time
@@ -55,8 +56,8 @@ class SiteMonitor(ABC):
         self.site = site
 
         self.redis_client = redis.Redis(
-            host='localhost',
-            port=6379,
+            host=environ.get("REDIS_HOST") or "localhost",
+            port=int(environ.get("REDIS_PORT") or 6379),
             db=0,
             decode_responses=True
         )
