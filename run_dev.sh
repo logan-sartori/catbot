@@ -1,4 +1,4 @@
-#/bin/bash
+#!/bin/bash
 
 if [ ! -d venv ]; then
 	sudo apt install python3.12-venv -y
@@ -8,4 +8,4 @@ if [ ! -d venv ]; then
 fi
 
 . ./venv/bin/activate
-python3 catbot.py
+python3 ./app/catbot.py

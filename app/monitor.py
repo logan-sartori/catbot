@@ -19,8 +19,7 @@ from util import cat_log
 class Kitty:
     name: str
     gender: str
-    age: int
-    age_unit: str
+    age: str
     breed: str
     photo_url: str
     intake: str
@@ -31,11 +30,11 @@ class Kitty:
 
     def __eq__(self, other):
         if isinstance(other, Kitty):
-            return self.name == other.name and self.age == other.age and self.site == other.site
+            return self.name == other.name and self.site == other.site
         return False
 
     def __str__(self):
-        return f"{self.name} | {self.gender} | {self.age} {self.age_unit} | {self.breed}\n{self.site}"
+        return f"{self.name} | {self.gender} | {self.age} | {self.breed}\n{self.site}"
 
     def to_json(self):
         return json.dumps(asdict(self))
@@ -179,7 +178,6 @@ class LuckyDog(SiteMonitor):
                 name=name,
                 gender=gender,
                 age=age,
-                age_unit="",
                 breed=breed,
                 photo_url=photo_url,
                 intake="",  # you'll need to extract this if available
@@ -252,7 +250,6 @@ class AnimalWelfareLeague(SiteMonitor):
                 name=name,
                 gender=gender,
                 age=age,
-                age_unit="",
                 breed=breed,
                 photo_url=photo_url,
                 intake="",  # you'll need to extract this if available
@@ -284,14 +281,22 @@ class LostDogsAndCats(SiteMonitor):
         animals = data["animals"]
         kitties = []
         for cat in animals:
+            # Convert the numberrs into a group
+            age = round(cat["age_group"]["estimated_days"] / 365, 2) or 0
+            if age < 1:
+                age = 'Baby'
+            elif age > 1 and age < 3:
+                age = 'Young'
+            else:
+                age = 'Adult'
+
             try:
                 kitty = Kitty(
                     name=cat["name"] or "N/A",
                     gender=cat["sex"] or "N/A",
                     breed=cat["breed"] or "N/A",
                     photo_url= self.get_photo_url(cat["photos"]),
-                    age= round(cat["age_group"]["estimated_days"] / 365, 2) or 0,
-                    age_unit="years" or "N/A",
+                    age=age,
                     intake=datetime.fromtimestamp(int(cat["intake_date"])).strftime("%m-%d-%Y") or "N/A",
                     site=self.site
                 )
@@ -306,6 +311,7 @@ class LostDogsAndCats(SiteMonitor):
             url = photo_data[0]["url"]
         except:
             pass
+
         # They have weird numerical indexing sometimes instead of a list
         for i in range(0, 25):
             try:

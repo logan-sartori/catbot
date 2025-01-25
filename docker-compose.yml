@@ -1,0 +1,28 @@
+version: "3.9"
+
+services:
+  catbot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: catbot-service
+    depends_on:
+      - redis
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    networks:
+      - app-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis-service
+    ports:
+      - "6379:6379" # Map container port 6379 to host
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+
