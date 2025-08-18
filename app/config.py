@@ -33,8 +33,8 @@ class ConfigLoader:
             with open(config_path, 'r') as f:
                 data = json.load(f)
                 users = [User.from_dict(user) for user in data['users']]
-                twilio_config = DiscordConfig.from_dict(data['discord'])
-                return users, twilio_config
+                discord_config = DiscordConfig.from_dict(data['discord'])
+                return users, discord_config
         except FileNotFoundError:
             cat_log(f"config file not found: {config_path}")
             return [], None
