@@ -1,7 +1,11 @@
+A cat adoption aggregation tool.
+
+Config format:
+
 {
     "users": [
         {
-            "name": "rat meat",
+            "name": "",
             "discord_id": ""
         }
     ],
